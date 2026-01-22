@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Signal Keeper</title>
+<style>
+/* Basic page styling */
+body {
+    font-family: Arial, sans-serif;
+    background: #111;
+    color: #eee;
+    text-align: center;
+    margin: 0;
+    padding: 0;
+}
+
+/* Game container */
+#game {
+    max-width: 360px;
+    margin: 20px auto;
+    padding: 10px;
+    border: 2px solid #444;
+    background: #1a1a1a;
+}
+
+/* Grid holding the modules */
+#grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin: 10px 0;
+}
+
+/* Individual module */
+.module {
+    border: 2px solid #333;
+    padding: 10px;
+    background: #222;
+}
+
+/* Highlighted (selected) module */
+.selected {
+    border-color: #4caf50;
+}
+
+/* Warning state when power is low */
+.low {
+    background: #402020;
+}
+
+/* HUD area */
+#hud {
+    font-size: 14px;
+    margin-top: 10px;
+}
+
+/* Game over message */
+#gameOver {
+    display: none;
+    margin-top: 10px;
+    color: #ff5252;
+}
+</style>
+</head>
+<body>
+
+<div id="game">
+    <h2>Signal Keeper</h2>
+
+    <!-- Grid of signal modules -->
+    <div id="grid"></div>
+
+    <!-- Heads-up display -->
+    <div id="hud">
+        Core Energy: <span id="coreEnergy">10</span><br>
+        Time Survived: <span id="time">0</span>s
+    </div>
+
+    <!-- Game over message -->
+    <div id="gameOver">
+        Signal Lost!<br>
+        Press R to Restart
+    </div>
+</div>
+
+<script>
+/*
+Signal Keeper
+-------------
+A lightweight, DOM-based resource management game.
+Everything updates on a slow timer to keep CPU usage low.
+*/
+
+// Game constants
+const GRID_SIZE = 9;
+const MAX_MODULE_POWER = 5;
+
+// Game state variables
+let modules = [];
+let selectedIndex = 0;
+let coreEnergy = 10;
+let timeSurvived = 0;
+let gameInterval = null;
+let running = true;
+
+// DOM references
+const gridEl = document.getElementById("grid");
+const coreEnergyEl = document.getElementById("coreEnergy");
+const timeEl = document.getElementById("time");
+const gameOverEl = document.getElementById("gameOver");
+
+/* Initialize or reset the game */
+function initGame() {
+    modules = [];
+    gridEl.innerHTML = "";
+    coreEnergy = 10;
+    timeSurvived = 0;
+    selectedIndex = 0;
+    running = true;
+    gameOverEl.style.display = "none";
+
+    // Create modules with random starting power
+    for (let i = 0; i < GRID_SIZE; i++) {
+        const power = 2 + Math.floor(Math.random() * 2);
+        modules.push(power);
+
+        const div = document.createElement("div");
+        div.className = "module";
+        div.textContent = power;
+        gridEl.appendChild(div);
+    }
+
+    updateUI();
+
+    // Start the slow game loop (1 update per second)
+    if (gameInterval) clearInterval(gameInterval);
+    gameInterval = setInterval(gameTick, 1000);
+}
+
+/* Main game tick - runs once per second */
+function gameTick() {
+    if (!running) return;
+
+    timeSurvived++;
+
+    // Each module slowly drains power
+    for (let i = 0; i < modules.length; i++) {
+        if (Math.random() < 0.5) {
+            modules[i]--;
+        }
+    }
+
+    // Random disruption that costs core energy
+    if (Math.random() < 0.3) {
+        coreEnergy--;
+    }
+
+    // Check for failure condition
+    if (coreEnergy <= 0 || modules.some(p => p <= 0)) {
+        endGame();
+        return;
+    }
+
+    updateUI();
+}
+
+/* Update all visible UI elements */
+function updateUI() {
+    const moduleDivs = document.querySelectorAll(".module");
+
+    moduleDivs.forEach((div, i) => {
+        div.textContent = modules[i];
+        div.classList.toggle("selected", i === selectedIndex);
+        div.classList.toggle("low", modules[i] <= 1);
+    });
+
+    coreEnergyEl.textContent = coreEnergy;
+    timeEl.textContent = timeSurvived;
+}
+
+/* Transfer energy from core to selected module */
+function transferEnergy() {
+    if (!running) return;
+    if (coreEnergy > 0 && modules[selectedIndex] < MAX_MODULE_POWER) {
+        coreEnergy--;
+        modules[selectedIndex]++;
+        updateUI();
+    }
+}
+
+/* End the game */
+function endGame() {
+    running = false;
+    gameOverEl.style.display = "block";
+}
+
+/* Handle keyboard input */
+document.addEventListener("keydown", e => {
+    if (!running && e.key.toLowerCase() === "r") {
+        initGame();
+        return;
+    }
+
+    if (!running) return;
+
+    switch (e.key) {
+        case "ArrowLeft":
+            selectedIndex = (selectedIndex + GRID_SIZE - 1) % GRID_SIZE;
+            break;
+        case "ArrowRight":
+            selectedIndex = (selectedIndex + 1) % GRID_SIZE;
+            break;
+        case "ArrowUp":
+            selectedIndex = (selectedIndex + GRID_SIZE - 3) % GRID_SIZE;
+            break;
+        case "ArrowDown":
+            selectedIndex = (selectedIndex + 3) % GRID_SIZE;
+            break;
+        case " ":
+            transferEnergy();
+            break;
+    }
+
+    updateUI();
+});
+
+// Start the game on load
+initGame();
+</script>
+
+</body>
+</html>
